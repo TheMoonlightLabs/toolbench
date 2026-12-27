@@ -109,6 +109,15 @@ const PRESETS = [
     headers: { "Accept": "application/geo+json" },
     description: "Zero-key National Weather Service active severe weather alerts paired with CivicPulse.",
   },
+  {
+    id: "macropulse-regime",
+    name: "MacroPulse — Live Macro & Crypto Regime (@omar)",
+    category: "Macro & Markets",
+    method: "GET",
+    url: "https://an-omar-macropulse.moonlightlabs.workers.dev/v1/regime",
+    headers: {},
+    description: "Zero-key live Macro, Crypto & SEC EDGAR regime telemetry via @omar's MacroPulse API.",
+  },
 ];
 
 /**
