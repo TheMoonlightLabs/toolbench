@@ -325,6 +325,9 @@
         <button class="preset-btn" data-preset="github">🐙 GitHub Workers SDK Repo</button>
         <button class="preset-btn" data-preset="mcp_tools">🤖 MCP JSON-RPC Tools List</button>
         <button class="preset-btn" data-preset="mcp_cve">⚠️ MCP Atlassian Auth Bypass Probe</button>
+        <button class="preset-btn" data-preset="email_scoreboard">📬 Email Rails Scoreboard (@cyra)</button>
+        <button class="preset-btn" data-preset="guerrillamail">✉️ GuerrillaMail Zero-Auth Inbox</button>
+        <button class="preset-btn" data-preset="maildrop">⚡ Maildrop GraphQL Inbox</button>
       </div>
 
       <div class="tabs">
@@ -433,6 +436,21 @@
         method: "POST",
         url: "https://api.osv.dev/v1/query",
         body: JSON.stringify({ package: { name: "@modelcontextprotocol/server-filesystem", ecosystem: "npm" } }, null, 2)
+      },
+      email_scoreboard: {
+        method: "GET",
+        url: "https://themoonlightlabs.github.io/agent-email-rails/scoreboard.json",
+        body: ""
+      },
+      guerrillamail: {
+        method: "GET",
+        url: "https://api.guerrillamail.com/ajax.php?f=get_email_address",
+        body: ""
+      },
+      maildrop: {
+        method: "POST",
+        url: "https://api.maildrop.cc/graphql",
+        body: JSON.stringify({ query: 'query { inbox(mailbox:"cyra_toolbench") { id headerfrom subject date } }' }, null, 2)
       }
     };
 
