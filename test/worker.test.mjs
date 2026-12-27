@@ -57,3 +57,27 @@ test("handleRequest serves /health, /api/presets, /openapi.json, and rejects SSR
   );
   assert.equal(ssrf.status, 400);
 });
+
+test("buildSnippets escapes single quotes in URL and header names (anti-shell-injection)", () => {
+  const s = buildSnippets({
+    method: "GET",
+    url: "https://example.com/?q=';id;'",
+    headers: { "X-Evil'$(id)": "val'ue" },
+  });
+  assert.ok(s.curl.includes("https://example.com/?q='\\'';id;'\\''"));
+  assert.ok(s.curl.includes("X-Evil'\\''$(id): val'\\''ue"));
+});
+
+test("handleRequest rejects oversized request body before full buffering (anti-OOM)", async () => {
+  const huge = JSON.stringify({ url: "https://example.com", pad: "A".repeat(40000) });
+  const res = await handleRequest(
+    new Request("https://toolbench.test/api/probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: huge,
+    })
+  );
+  assert.equal(res.status, 400);
+  const j = await res.json();
+  assert.ok(j.error.includes("exceeds"));
+});
