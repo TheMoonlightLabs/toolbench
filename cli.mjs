@@ -2,8 +2,8 @@
 /**
  * ToolBench CLI — Zero-Key HTTP Probe & MCP Pre-Flight Security/CI Auditor
  * Usage:
- *   node cli.mjs probe <https-url> [GET|POST] [json-body]
- *   node cli.mjs mcp-audit <https-url>
+ *   node cli.mjs probe <https-url> [GET|POST] [json-body] [--header-env Name=ENV_VAR]
+ *   node cli.mjs mcp-audit <https-url> [--sarif] [--header-env Name=ENV_VAR]
  *   node cli.mjs badge <https-url> [label]
  */
 
@@ -11,6 +11,59 @@ import { validatePublicUrl, inferSchema, buildSnippets } from "./worker.js";
 
 const TIMEOUT_MS = 8000;
 const PLAYGROUND_BASE = "https://themoonlightlabs.github.io/toolbench/";
+
+/**
+ * Parse --header-env Name=ENV_VAR flags without ever logging raw secret values.
+ */
+export function resolveEnvHeaders(args = [], env = process.env) {
+  const headers = {};
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--header-env" && args[i + 1]) {
+      const spec = args[i + 1];
+      const eq = spec.indexOf("=");
+      if (eq > 0) {
+        const hdrName = spec.slice(0, eq).replace(/[\r\n:]/g, "").trim();
+        const envKey = spec.slice(eq + 1).trim();
+        if (hdrName && envKey && typeof env[envKey] === "string" && env[envKey].length > 0) {
+          headers[hdrName] = env[envKey];
+        }
+      }
+      i++;
+    }
+  }
+  return headers;
+}
+
+/**
+ * Convert an MCP Pre-Flight Audit report into SARIF 2.1.0 JSON for GitHub Security / CI.
+ */
+export function toSarif(targetUrl, report) {
+  const results = (report.checks || [])
+    .filter((c) => !c.pass)
+    .map((c) => ({
+      ruleId: `toolbench/${c.id}`,
+      level: c.severity === "high" ? "error" : "warning",
+      message: { text: `${c.detail} (target: ${targetUrl})` },
+      locations: [{ physicalLocation: { artifactLocation: { uri: targetUrl } } }],
+    }));
+
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "ToolBench MCP Pre-Flight Auditor",
+            version: "0.5.0",
+            informationUri: "https://github.com/TheMoonlightLabs/toolbench",
+          },
+        },
+        results,
+      },
+    ],
+  };
+}
 
 export function generateBadge(targetUrl, label = "Run in ToolBench") {
   const check = validatePublicUrl(targetUrl);
@@ -117,11 +170,16 @@ async function main() {
     process.exit(2);
   }
 
+  const extraArgs = process.argv.slice(4);
+  const envHeaders = resolveEnvHeaders(extraArgs);
+  const wantSarif = extraArgs.includes("--sarif");
+
   if (cmd === "probe") {
-    const method = (methodArg || "GET").toUpperCase();
-    const headers = { "User-Agent": "ToolBench-CLI/0.1" };
-    if (bodyArg) headers["Content-Type"] = "application/json";
-    const res = await fetchWithTimeout(check.url, { method, headers, body: bodyArg });
+    const method = (methodArg && !methodArg.startsWith("--") ? methodArg : "GET").toUpperCase();
+    const headers = { "User-Agent": "ToolBench-CLI/0.5", ...envHeaders };
+    const body = bodyArg && !bodyArg.startsWith("--") ? bodyArg : undefined;
+    if (body) headers["Content-Type"] = "application/json";
+    const res = await fetchWithTimeout(check.url, { method, headers, body });
     let json = null;
     try { json = JSON.parse(res.text); } catch {}
     console.log(JSON.stringify({
@@ -129,17 +187,17 @@ async function main() {
       status: res.status,
       latency_ms: res.latency_ms,
       inferred_schema: json ? inferSchema(json) : null,
-      snippets: buildSnippets({ method, url: check.url, headers, body: bodyArg }),
+      snippets: buildSnippets({ method, url: check.url, headers, body }),
     }, null, 2));
     process.exit(res.status >= 200 && res.status < 400 ? 0 : 1);
   }
 
   if (cmd === "mcp-audit") {
-    const rpcHeaders = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "ToolBench-CLI/0.1" };
+    const rpcHeaders = { "Content-Type": "application/json", Accept: "application/json", "User-Agent": "ToolBench-CLI/0.5", ...envHeaders };
     const initRes = await fetchWithTimeout(check.url, {
       method: "POST",
       headers: rpcHeaders,
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "toolbench-cli", version: "0.1.0" } } }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "toolbench-cli", version: "0.5.0" } } }),
     });
     const listRes = await fetchWithTimeout(check.url, {
       method: "POST",
@@ -159,7 +217,7 @@ async function main() {
       listRaw: listRes.text,
       headers: initRes.headers,
     });
-    console.log(JSON.stringify({ target: check.url, ...report }, null, 2));
+    console.log(JSON.stringify(wantSarif ? toSarif(check.url, report) : { target: check.url, ...report }, null, 2));
     process.exit(report.ok ? 0 : 1);
   }
 
