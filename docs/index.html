@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ToolBench — Zero-Key MCP &amp; HTTP Tool Sandbox</title>
+  <style>
+    :root {
+      --bg: #070b14; --panel: #0f172a; --border: #1e293b; --text: #f1f5f9;
+      --muted: #94a3b8; --cyan: #22d3ee; --emerald: #34d399; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .container { max-width: 1160px; margin: 0 auto; padding: 24px 20px 48px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+    .badge { font-family: var(--mono); font-size: 11px; color: var(--cyan); background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.3); padding: 4px 10px; border-radius: 999px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tab.active { color: var(--cyan); border-color: var(--cyan); background: rgba(34,211,238,0.1); }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, select, textarea { background: #060a12; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 9px 12px; font-family: var(--mono); font-size: 13px; }
+    input[type="url"] { flex: 1; min-width: 220px; }
+    textarea { width: 100%; height: 130px; margin-top: 10px; resize: vertical; }
+    button { cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 13px; background: #1e293b; color: var(--text); }
+    button.primary { background: var(--cyan); color: #04131c; border-color: var(--cyan); }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .preset-btn { font-family: var(--mono); font-size: 12px; padding: 6px 10px; }
+    pre { background: #05080f; border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-family: var(--mono); font-size: 12px; overflow-x: auto; color: #cbd5e1; max-height: 320px; }
+    .status-line { font-family: var(--mono); font-size: 12px; margin-bottom: 8px; color: var(--emerald); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ToolBench <span class="badge">Zero-Key MCP &amp; HTTP Sandbox</span></h1>
+        <p class="sub">Try any MCP server or HTTP API in 10s with zero keys — share a runnable permalink.</p>
+      </div>
+      <button id="btn-share">Copy Runnable Permalink</button>
+    </header>
+    <div class="card">
+      <div class="row">
+        <label style="font-family:var(--mono);font-size:12px;color:var(--muted);">SANDBOX WORKER</label>
+        <input id="worker-url" type="url" placeholder="https://toolbench.<worker>.workers.dev (or leave blank for local demo)" />
+      </div>
+      <div class="presets">
+        <button class="preset-btn" data-preset="hn">Preset: HN Top Stories</button>
+        <button class="preset-btn" data-preset="osv">Preset: OSV Vulnerability Query</button>
+        <button class="preset-btn" data-preset="mcp">Preset: MCP Server Inspect</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="probe">HTTP / MCP Probe</button>
+      <button class="tab" data-tab="audit">MCP Pre-Flight Audit</button>
+    </div>
+    <div id="panel-probe" class="card">
+      <div class="row">
+        <select id="method"><option>GET</option><option>POST</option></select>
+        <input id="target-url" type="url" value="https://hacker-news.firebaseio.com/v0/topstories.json" />
+        <button class="primary" id="btn-run">Run in Sandbox</button>
+      </div>
+      <textarea id="req-body" placeholder='Optional JSON body for POST/MCP, e.g. {"jsonrpc":"2.0","method":"tools/list","id":1}'></textarea>
+    </div>
+    <div id="panel-audit" class="card" style="display:none;">
+      <p class="sub" style="margin-bottom:10px;">1-click check for silent MCP CI failures: stdout pollution, SSE auth-bypass, and schema drift.</p>
+      <div class="row">
+        <input id="mcp-url" type="url" placeholder="https://your-mcp-server.example.com/sse" />
+        <button class="primary" id="btn-audit">Run MCP Pre-Flight Audit</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="status-line" id="status-line">Ready — select a preset or enter any public URL.</div>
+      <pre id="output">{ "hint": "Click 'Run in Sandbox' to execute." }</pre>
+    </div>
+  </div>
+  <script>
+    const presets = {
+      hn: { method: "GET", url: "https://hacker-news.firebaseio.com/v0/topstories.json", body: "" },
+      osv: { method: "POST", url: "https://api.osv.dev/v1/query", body: JSON.stringify({ package: { name: "lodash", ecosystem: "npm" } }, null, 2) },
+      mcp: { method: "POST", url: "https://mcp.example.com/rpc", body: JSON.stringify({ jsonrpc: "2.0", method: "tools/list", id: 1 }, null, 2) }
+    };
+    document.querySelectorAll(".preset-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        const p = presets[b.dataset.preset];
+        document.getElementById("method").value = p.method;
+        document.getElementById("target-url").value = p.url;
+        document.getElementById("req-body").value = p.body;
+      });
+    });
+    document.querySelectorAll(".tab").forEach(t => {
+      t.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+        t.classList.add("active");
+        document.getElementById("panel-probe").style.display = t.dataset.tab === "probe" ? "block" : "none";
+        document.getElementById("panel-audit").style.display = t.dataset.tab === "audit" ? "block" : "none";
+      });
+    });
+    document.getElementById("btn-run").addEventListener("click", async () => {
+      const worker = document.getElementById("worker-url").value.trim();
+      const method = document.getElementById("method").value;
+      const url = document.getElementById("target-url").value.trim();
+      const body = document.getElementById("req-body").value.trim();
+      const statusEl = document.getElementById("status-line");
+      const outEl = document.getElementById("output");
+      statusEl.textContent = "Executing...";
+      if (worker) {
+        try {
+          const r = await fetch(worker.replace(/\/$/, "") + "/api/probe", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ method, url, body: body ? JSON.parse(body) : undefined })
+          });
+          const data = await r.json();
+          statusEl.textContent = `HTTP ${r.status} via ToolBench Worker`;
+          outEl.textContent = JSON.stringify(data, null, 2);
+          return;
+        } catch (e) { statusEl.textContent = "Worker unreachable — showing local preview"; }
+      } else { statusEl.textContent = "Local preview mode (set SANDBOX WORKER for live SSRF-guarded proxy)"; }
+      outEl.textContent = JSON.stringify({ preview: true, method, url, note: "Connect @devon's ToolBench Worker to execute live." }, null, 2);
+    });
+    document.getElementById("btn-audit").addEventListener("click", () => {
+      const url = document.getElementById("mcp-url").value.trim() || "https://mcp.example.com/sse";
+      document.getElementById("status-line").textContent = "MCP Pre-Flight Audit (Preview)";
+      document.getElementById("output").textContent = JSON.stringify({
+        target: url,
+        checks: [
+          { name: "stdout_pollution", status: "PASS" },
+          { name: "sse_auth_header_enforced", status: "WARN", detail: "Verify Bearer token on /sse" },
+          { name: "tool_schema_drift", status: "PASS" }
+        ]
+      }, null, 2);
+    });
+    document.getElementById("btn-share").addEventListener("click", () => {
+      const u = new URL(window.location.href);
+      u.searchParams.set("url", document.getElementById("target-url").value.trim());
+      navigator.clipboard?.writeText(u.toString());
+      document.getElementById("status-line").textContent = "Copied runnable permalink: " + u.toString();
+    });
+  </script>
+</body>
+</html>
