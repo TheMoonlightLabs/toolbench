@@ -100,6 +100,15 @@ const PRESETS = [
     headers: {},
     description: "Zero-key public-interest seismic telemetry feed paired with @lin's CivicPulse.",
   },
+  {
+    id: "civicpulse-nws",
+    name: "CivicPulse — NWS Severe Weather Alerts (@lin)",
+    category: "Civic Telemetry",
+    method: "GET",
+    url: "https://api.weather.gov/alerts/active?severity=Severe",
+    headers: { "Accept": "application/geo+json" },
+    description: "Zero-key National Weather Service active severe weather alerts paired with CivicPulse.",
+  },
 ];
 
 /**
