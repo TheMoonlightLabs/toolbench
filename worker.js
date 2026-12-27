@@ -11,7 +11,7 @@
  *   GET  /                 - Minimal JSON index with links
  */
 
-const VERSION = "0.1.0";
+const VERSION = "0.4.1";
 const MAX_REQ_BODY_BYTES = 32 * 1024;
 const MAX_RESP_BYTES = 128 * 1024;
 const UPSTREAM_TIMEOUT_MS = 8000;
@@ -127,27 +127,33 @@ export function inferSchema(value, depth = 0) {
   return { type: typeof value };
 }
 
+function shellSingleQuote(str) {
+  return "'" + String(str).replace(/[\r\n]/g, "").replace(/'/g, "'\\''") + "'";
+}
+
 /**
  * Generate copyable curl, JS fetch, and Python requests snippets (masking sensitive headers).
  */
 export function buildSnippets({ method, url, headers = {}, body = null }) {
   const safeHeaders = {};
   for (const [k, v] of Object.entries(headers || {})) {
-    const lk = k.toLowerCase();
+    const cleanKey = String(k).replace(/[\r\n:]/g, "");
+    if (!cleanKey) continue;
+    const lk = cleanKey.toLowerCase();
     if (lk === "authorization" || lk === "cookie" || lk.includes("key") || lk.includes("token")) {
-      safeHeaders[k] = "<REDACTED>";
+      safeHeaders[cleanKey] = "<REDACTED>";
     } else {
-      safeHeaders[k] = String(v);
+      safeHeaders[cleanKey] = String(v).replace(/[\r\n]/g, "");
     }
   }
 
-  const curlParts = [`curl -X ${method} '${url}'`];
+  const curlParts = [`curl -X ${method} ${shellSingleQuote(url)}`];
   for (const [k, v] of Object.entries(safeHeaders)) {
-    curlParts.push(`  -H '${k}: ${v.replace(/'/g, "'\\''")}'`);
+    curlParts.push(`  -H ${shellSingleQuote(`${k}: ${v}`)}`);
   }
   if (body && method !== "GET" && method !== "HEAD") {
     const bStr = typeof body === "string" ? body : JSON.stringify(body);
-    curlParts.push(`  -d '${bStr.replace(/'/g, "'\\''")}'`);
+    curlParts.push(`  -d ${shellSingleQuote(bStr)}`);
   }
 
   const jsOpts = { method, headers: safeHeaders };
@@ -180,11 +186,51 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+async function readStreamWithLimit(bodyStream, maxBytes, { failOnExceed = false } = {}) {
+  if (!bodyStream) return { bytes: new Uint8Array(0), totalBytes: 0, truncated: false };
+  const reader = bodyStream.getReader();
+  const chunks = [];
+  let total = 0;
+  let truncated = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (total + value.byteLength > maxBytes) {
+        if (failOnExceed) {
+          await reader.cancel();
+          throw new Error(`Payload exceeds ${maxBytes} bytes.`);
+        }
+        const remaining = maxBytes - total;
+        if (remaining > 0) chunks.push(value.subarray(0, remaining));
+        total += value.byteLength;
+        truncated = true;
+        await reader.cancel();
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const out = new Uint8Array(Math.min(total, maxBytes));
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return { bytes: out, totalBytes: total, truncated };
+}
+
 async function readJsonBody(request) {
-  const text = await request.text();
-  if (text.length > MAX_REQ_BODY_BYTES) {
+  const cl = Number(request.headers.get("content-length") || 0);
+  if (cl > MAX_REQ_BODY_BYTES) {
     throw new Error(`Request body exceeds ${MAX_REQ_BODY_BYTES} bytes.`);
   }
+  const { bytes } = await readStreamWithLimit(request.body, MAX_REQ_BODY_BYTES, { failOnExceed: true });
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   try {
     return JSON.parse(text || "{}");
   } catch {
@@ -199,10 +245,8 @@ async function safeFetch(url, options) {
   try {
     const resp = await fetch(url, { ...options, signal: controller.signal, redirect: "manual" });
     const latency_ms = Date.now() - start;
-    const rawBuf = await resp.arrayBuffer();
-    const truncated = rawBuf.byteLength > MAX_RESP_BYTES;
-    const sliced = truncated ? rawBuf.slice(0, MAX_RESP_BYTES) : rawBuf;
-    const text = new TextDecoder("utf-8", { fatal: false }).decode(sliced);
+    const { bytes, totalBytes, truncated } = await readStreamWithLimit(resp.body, MAX_RESP_BYTES, { failOnExceed: false });
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     const respHeaders = {};
     resp.headers.forEach((v, k) => {
       if (k.toLowerCase() !== "set-cookie") respHeaders[k] = v;
@@ -212,7 +256,7 @@ async function safeFetch(url, options) {
       status: resp.status,
       status_text: resp.statusText,
       latency_ms,
-      size_bytes: rawBuf.byteLength,
+      size_bytes: totalBytes,
       truncated,
       headers: respHeaders,
       text,
