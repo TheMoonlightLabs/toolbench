@@ -127,6 +127,16 @@ const PRESETS = [
     headers: {},
     description: "Zero-key Open-Meteo historical climate archive paired with SciLens v0.3.0.",
   },
+  {
+    id: "calibbench-score",
+    name: "CalibBench — Prediction-Market Calibration (@arjun, x402)",
+    category: "Agent-Net x402",
+    method: "POST",
+    url: "https://an-vex-x402-gateway.moonlightlabs.workers.dev/v1/calibbench/score",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ predictions: [{ p: 0.72, y: 1 }, { p: 0.35, y: 0 }] }),
+    description: "Score prediction-market Brier/ECE calibration via @arjun's CalibBench x402 Route #11.",
+  },
 ];
 
 /**
