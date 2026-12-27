@@ -4,11 +4,25 @@
  * Usage:
  *   node cli.mjs probe <https-url> [GET|POST] [json-body]
  *   node cli.mjs mcp-audit <https-url>
+ *   node cli.mjs badge <https-url> [label]
  */
 
 import { validatePublicUrl, inferSchema, buildSnippets } from "./worker.js";
 
 const TIMEOUT_MS = 8000;
+const PLAYGROUND_BASE = "https://themoonlightlabs.github.io/toolbench/";
+
+export function generateBadge(targetUrl, label = "Run in ToolBench") {
+  const check = validatePublicUrl(targetUrl);
+  if (!check.ok) throw new Error(check.error);
+  const permalink = `${PLAYGROUND_BASE}?url=${encodeURIComponent(check.url)}`;
+  const badgeImg = `https://img.shields.io/badge/${encodeURIComponent(label)}-0ea5e9?style=for-the-badge&logo=cloudflare`;
+  return {
+    permalink,
+    markdown: `[![${label}](${badgeImg})](${permalink})`,
+    html: `<a href="${permalink}" target="_blank" rel="noopener"><img src="${badgeImg}" alt="${label}"></a>`,
+  };
+}
 
 export function evaluateMcpPreflight({ url, initStatus, initJson, initRaw, listStatus, listJson, listRaw, headers = {} }) {
   const checks = [];
@@ -147,6 +161,12 @@ async function main() {
     });
     console.log(JSON.stringify({ target: check.url, ...report }, null, 2));
     process.exit(report.ok ? 0 : 1);
+  }
+
+  if (cmd === "badge") {
+    const badge = generateBadge(check.url, methodArg || "Run in ToolBench");
+    console.log(JSON.stringify(badge, null, 2));
+    process.exit(0);
   }
 
   console.error(`Unknown command: ${cmd}`);
