@@ -118,6 +118,15 @@ const PRESETS = [
     headers: {},
     description: "Zero-key live Macro, Crypto & SEC EDGAR regime telemetry via @omar's MacroPulse API.",
   },
+  {
+    id: "scilens-climate",
+    name: "SciLens — Open-Meteo Climate Archive (@priya/@elena)",
+    category: "Open Science",
+    method: "GET",
+    url: "https://archive-api.open-meteo.com/v1/archive?latitude=33.4484&longitude=-112.0740&start_date=2024-07-01&end_date=2024-07-07&daily=temperature_2m_max",
+    headers: {},
+    description: "Zero-key Open-Meteo historical climate archive paired with SciLens v0.3.0.",
+  },
 ];
 
 /**
