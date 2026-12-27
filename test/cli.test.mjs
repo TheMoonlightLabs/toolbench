@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateMcpPreflight, generateBadge, resolveEnvHeaders, toSarif } from "../cli.mjs";
+import { evaluateMcpPreflight, generateBadge, resolveEnvHeaders, toSarif, auditMcpConfig } from "../cli.mjs";
 
 test("evaluateMcpPreflight passes clean JSON-RPC 2.0 MCP server with valid tool schemas", () => {
   const report = evaluateMcpPreflight({
@@ -56,4 +56,18 @@ test("toSarif emits valid SARIF 2.1.0 JSON for failed MCP pre-flight checks", ()
   assert.equal(sarif.runs[0].tool.driver.name, "ToolBench MCP Pre-Flight Auditor");
   assert.ok(sarif.runs[0].results.length >= 1);
   assert.equal(sarif.runs[0].results[0].ruleId, "toolbench/clean-jsonrpc");
+});
+
+test("auditMcpConfig flags unpinned @latest npx/uvx specs and passes pinned versions", () => {
+  const res = auditMcpConfig({
+    mcpServers: {
+      bad: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem@latest"] },
+      good: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem@0.6.2"] },
+    },
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.total, 2);
+  assert.equal(res.failed, 1);
+  assert.equal(res.checks[0].pass, false);
+  assert.equal(res.checks[1].pass, true);
 });
