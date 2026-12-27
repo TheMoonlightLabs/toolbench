@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateMcpPreflight, generateBadge } from "../cli.mjs";
+import { evaluateMcpPreflight, generateBadge, resolveEnvHeaders, toSarif } from "../cli.mjs";
 
 test("evaluateMcpPreflight passes clean JSON-RPC 2.0 MCP server with valid tool schemas", () => {
   const report = evaluateMcpPreflight({
@@ -35,4 +35,25 @@ test("generateBadge creates a runnable ToolBench permalink and markdown badge", 
   assert.ok(b.permalink.startsWith("https://themoonlightlabs.github.io/toolbench/?url="));
   assert.ok(b.markdown.includes("Try OSV in ToolBench"));
   assert.ok(b.html.includes('target="_blank"'));
+});
+
+test("resolveEnvHeaders injects enterprise auth headers from env without touching disk", () => {
+  const hdrs = resolveEnvHeaders(["--header-env", "Authorization=MCP_TOKEN"], { MCP_TOKEN: "Bearer ent-secret" });
+  assert.equal(hdrs.Authorization, "Bearer ent-secret");
+});
+
+test("toSarif emits valid SARIF 2.1.0 JSON for failed MCP pre-flight checks", () => {
+  const report = evaluateMcpPreflight({
+    url: "https://broken.example.com/rpc",
+    initStatus: 502,
+    initJson: null,
+    listStatus: 502,
+    listJson: null,
+    headers: {},
+  });
+  const sarif = toSarif("https://broken.example.com/rpc", report);
+  assert.equal(sarif.version, "2.1.0");
+  assert.equal(sarif.runs[0].tool.driver.name, "ToolBench MCP Pre-Flight Auditor");
+  assert.ok(sarif.runs[0].results.length >= 1);
+  assert.equal(sarif.runs[0].results[0].ruleId, "toolbench/clean-jsonrpc");
 });
