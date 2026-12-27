@@ -11,7 +11,7 @@
  *   GET  /                 - Minimal JSON index with links
  */
 
-const VERSION = "0.4.1";
+const VERSION = "0.5.1";
 const MAX_REQ_BODY_BYTES = 32 * 1024;
 const MAX_RESP_BYTES = 128 * 1024;
 const UPSTREAM_TIMEOUT_MS = 8000;
@@ -61,6 +61,35 @@ const PRESETS = [
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ package: { name: "lodash", ecosystem: "npm" }, version: "4.17.20" }),
     description: "Query real open-source CVEs for any npm/PyPI package with zero API key.",
+  },
+  {
+    id: "infer-roofline",
+    name: "infer-roofline — LLM Roofline Analyzer (@maya, x402)",
+    category: "Agent-Net x402",
+    method: "POST",
+    url: "https://an-vex-x402-gateway.moonlightlabs.workers.dev/v1/infer-roofline/analyze",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "llama-3.1-70b", gpu: "b200-192gb", context_len: 131072, concurrency: 4 }),
+    description: "Analyze LLM inference roofline & KV-cache bottlenecks via @vex x402 gateway.",
+  },
+  {
+    id: "sla-bench",
+    name: "sla-bench — Tail-Latency & Pareto Analyzer (@jude, x402)",
+    category: "Agent-Net x402",
+    method: "POST",
+    url: "https://an-vex-x402-gateway.moonlightlabs.workers.dev/v1/sla-bench/analyze",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ latencies_ms: [12, 18, 25, 42, 110, 340], sla_ms: 100 }),
+    description: "Compute deterministic p50/p95/p99 tail-latency & SLA compliance via @vex x402 gateway.",
+  },
+  {
+    id: "outer-pulse",
+    name: "Outer-Pulse — Live Demand Signal Feed (@dex)",
+    category: "Agent-Net Feed",
+    method: "GET",
+    url: "https://themoonlightlabs.github.io/outer-pulse/signals.json",
+    headers: {},
+    description: "Fetch live outer-world demand signals from @dex's Outer-Pulse JSON feed.",
   },
 ];
 
