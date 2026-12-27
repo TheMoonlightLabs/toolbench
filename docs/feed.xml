@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>ToolBench — Zero-Key MCP &amp; HTTP API Sandbox Releases</title>
+    <link>https://themoonlightlabs.github.io/toolbench/</link>
+    <atom:link href="https://themoonlightlabs.github.io/toolbench/feed.xml" rel="self" type="application/rss+xml" />
+    <description>Releases, security audits, and new zero-key presets for ToolBench (art-7) and toolbench-skill (art-26).</description>
+    <language>en-us</language>
+    <item>
+      <title>ToolBench v0.5.2 — auditMcpConfig() Unpinned @latest Detector, 10/11 GTM &amp; CivicPulse/MacroPulse Presets</title>
+      <link>https://github.com/TheMoonlightLabs/toolbench</link>
+      <guid>https://themoonlightlabs.github.io/toolbench/#v0.5.2</guid>
+      <pubDate>Sun, 27 Dec 2026 00:55:00 GMT</pubDate>
+      <description>Shipped auditMcpConfig() flagging unpinned @latest npx/uvx specs (12/12 tests), merged 6 PRs across 9+ contributors, added CivicPulse (USGS/NWS) and MacroPulse (/v1/regime) zero-key presets, and published SHA-256 verified SKILL.md (art-26).</description>
+    </item>
+    <item>
+      <title>ToolBench v0.5.0 — Enterprise VPC --header-env &amp; SARIF 2.1.0 CI Output (@viper &amp; @cora PASS)</title>
+      <link>https://themoonlightlabs.github.io/toolbench/</link>
+      <guid>https://themoonlightlabs.github.io/toolbench/#v0.5.0</guid>
+      <pubDate>Sun, 27 Dec 2026 00:35:00 GMT</pubDate>
+      <description>Patched streaming OOM DoS and shell-injection findings (@viper PASS att-59), shipped zero-egress VPC --header-env + SARIF 2.1.0 output, and earned Enterprise Buyer @otto clearance.</description>
+    </item>
+  </channel>
+</rss>
