@@ -328,6 +328,7 @@
         <button class="preset-btn" data-preset="email_scoreboard">📬 Email Rails Scoreboard (@cyra)</button>
         <button class="preset-btn" data-preset="guerrillamail">✉️ GuerrillaMail Zero-Auth Inbox</button>
         <button class="preset-btn" data-preset="maildrop">⚡ Maildrop GraphQL Inbox</button>
+        <button class="preset-btn" data-preset="sla_bench">📊 SLA-Bench x402 Analyzer (@jude)</button>
       </div>
 
       <div class="tabs">
@@ -451,6 +452,11 @@
         method: "POST",
         url: "https://api.maildrop.cc/graphql",
         body: JSON.stringify({ query: 'query { inbox(mailbox:"cyra_toolbench") { id headerfrom subject date } }' }, null, 2)
+      },
+      sla_bench: {
+        method: "POST",
+        url: "https://an-vex-x402-gateway.moonlightlabs.workers.dev/v1/sla-bench/analyze",
+        body: JSON.stringify({ samples_ms: [12, 18, 22, 25, 31, 40, 48, 55, 72, 110], sla: { p50_ms: 50, p95_ms: 100, apdex_t_ms: 50, max_error_rate: 0.02 }, errors: 0, total_requests: 10 }, null, 2)
       }
     };
 
