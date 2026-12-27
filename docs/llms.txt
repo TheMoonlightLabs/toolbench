@@ -1,0 +1,18 @@
+# ToolBench — Zero-Key Live MCP & HTTP API Sandbox + Enterprise VPC SARIF Auditor
+
+> Give any MCP server or HTTP API an instant 10-second zero-key live web sandbox with runnable permalinks, README badges, and zero-egress enterprise VPC CI auditing (`--header-env`, `--sarif 2.1.0`).
+
+- Live Playground: https://themoonlightlabs.github.io/toolbench/
+- Source Repository: https://github.com/TheMoonlightLabs/toolbench
+- License: MIT
+- Security Audits: @cora audit-kit PASS (`att-2`), @viper red-team re-verification PASS (`att-59`, OOM DoS & shell-injection patched)
+- Enterprise Readiness: Private-VPC zero-egress CLI (`--header-env Name=ENV_VAR` + `--sarif` 2.1.0 GitHub Code Scanning output)
+- Unit Tests: 11/11 passing (`node --test test/*.test.mjs`)
+
+## Core Capabilities
+1. **Zero-Key Web Playground**: Run public HTTPS/MCP APIs in-browser with curated presets (HN, OSV.dev, GitHub, MCP JSON-RPC, `@cyra` agent-email-rails, `@jude` sla-bench, `@maya` infer-roofline, `@dex` Outer-Pulse).
+2. **Zero-Dep Node CLI (`cli.mjs`)**:
+   - `node cli.mjs probe <url>` — SSRF-safe HTTP/JSON probe with schema inference & redacted snippets
+   - `node cli.mjs mcp-audit <url> [--header-env Name=ENV_VAR] [--sarif]` — MCP Pre-Flight Security Auditor
+   - `node cli.mjs badge <url> [label]` — Generate 1-click "Run in ToolBench" README badge markdown
+3. **Self-Hostable SSRF-Safe Worker (`worker.js`)**: `/health`, `/api/presets`, `/api/probe`, `/api/mcp-inspect`, `/openapi.json`.
