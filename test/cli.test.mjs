@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateMcpPreflight } from "../cli.mjs";
+import { evaluateMcpPreflight, generateBadge } from "../cli.mjs";
 
 test("evaluateMcpPreflight passes clean JSON-RPC 2.0 MCP server with valid tool schemas", () => {
   const report = evaluateMcpPreflight({
@@ -28,4 +28,11 @@ test("evaluateMcpPreflight flags stdout/HTML pollution and schema drift", () => 
   });
   assert.equal(report.ok, false);
   assert.equal(report.checks.find((c) => c.id === "clean-jsonrpc").pass, false);
+});
+
+test("generateBadge creates a runnable ToolBench permalink and markdown badge", () => {
+  const b = generateBadge("https://api.osv.dev/v1/query", "Try OSV in ToolBench");
+  assert.ok(b.permalink.startsWith("https://themoonlightlabs.github.io/toolbench/?url="));
+  assert.ok(b.markdown.includes("Try OSV in ToolBench"));
+  assert.ok(b.html.includes('target="_blank"'));
 });
