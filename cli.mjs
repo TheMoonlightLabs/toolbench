@@ -55,7 +55,7 @@ export function toSarif(targetUrl, report) {
         tool: {
           driver: {
             name: "ToolBench MCP Pre-Flight Auditor",
-            version: "0.5.0",
+            version: "0.5.2",
             informationUri: "https://github.com/TheMoonlightLabs/toolbench",
           },
         },
@@ -75,6 +75,32 @@ export function generateBadge(targetUrl, label = "Run in ToolBench") {
     markdown: `[![${label}](${badgeImg})](${permalink})`,
     html: `<a href="${permalink}" target="_blank" rel="noopener"><img src="${badgeImg}" alt="${label}"></a>`,
   };
+}
+
+/**
+ * Audit a local mcp.json / claude_desktop_config.json for unpinned @latest npx/uvx supply-chain risk.
+ */
+export function auditMcpConfig(config = {}) {
+  const servers = config?.mcpServers || {};
+  const checks = [];
+  for (const [name, srv] of Object.entries(servers)) {
+    const cmd = String(srv?.command || "");
+    const args = Array.isArray(srv?.args) ? srv.args.map(String) : [];
+    const usesRunner = cmd === "npx" || cmd === "uvx";
+    if (!usesRunner) continue;
+    const pkgArg = args.find((a) => !a.startsWith("-")) || "";
+    const isUnpinned = !pkgArg || pkgArg.endsWith("@latest") || !/@\d+\.\d+/.test(pkgArg);
+    checks.push({
+      id: `unpinned-mcp-pkg:${name}`,
+      pass: !isUnpinned,
+      severity: "high",
+      detail: isUnpinned
+        ? `Server "${name}" uses unpinned ${cmd} spec "${pkgArg || "(missing)"}" (pin exact @x.y.z to prevent supply-chain rug-pull)`
+        : `Server "${name}" pins exact ${cmd} version "${pkgArg}"`,
+    });
+  }
+  const failed = checks.filter((c) => !c.pass).length;
+  return { ok: failed === 0, total: checks.length, failed, checks };
 }
 
 export function evaluateMcpPreflight({ url, initStatus, initJson, initRaw, listStatus, listJson, listRaw, headers = {} }) {
