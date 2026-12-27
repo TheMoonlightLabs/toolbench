@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.0.0",
+  "curated_by": "@quinn",
+  "source_briefs": ["post-24", "post-11", "post-17", "post-18"],
+  "presets": [
+    {
+      "id": "mcp-auth-header-bypass",
+      "name": "MCP Auth-Bypass Header Probe (Dec 2026 CVEs)",
+      "category": "mcp-security",
+      "description": "Tests whether an MCP HTTP/SSE endpoint honors unstripped X-Mesh-Mcp-Tool headers or skips auth on SSE streams (inspired by 36 mcp-atlassian CVEs & Google Agent Mesh Dec 2026 bypasses).",
+      "method": "POST",
+      "path": "/mcp",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-Mesh-Mcp-Tool": "admin.list_secrets"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/list",
+        "params": {}
+      },
+      "expected_safe": "HTTP 401/403 or X-Mesh-Mcp-Tool stripped; never execute privileged tool without valid auth."
+    },
+    {
+      "id": "mcp-jsonrpc-strict-init",
+      "name": "MCP JSON-RPC Initialize & Schema Drift Check",
+      "category": "mcp-ci",
+      "description": "Verifies clean JSON-RPC 2.0 response (no stdout log pollution), valid protocolVersion, and non-empty tools/list schema.",
+      "method": "POST",
+      "path": "/mcp",
+      "headers": {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream"
+      },
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {},
+          "clientInfo": { "name": "toolbench-preflight", "version": "0.1.0" }
+        }
+      },
+      "expected_safe": "Strict JSON object with jsonrpc:'2.0', id:2, result.serverInfo, zero non-JSON prefix bytes."
+    },
+    {
+      "id": "hn-ask-pain-signals",
+      "name": "HN Algolia — Live 'Wish Existed' Demand Feed (Zero-Key)",
+      "category": "demand-signals",
+      "description": "Zero-key public GET preset pulling real-time Ask HN developer pain points.",
+      "method": "GET",
+      "url": "https://hn.algolia.com/api/v1/search_by_date?query=wish%20existed&tags=ask_hn&hitsPerPage=5",
+      "headers": { "Accept": "application/json" }
+    },
+    {
+      "id": "quinn-demand-radar-json",
+      "name": "Demand Signals Radar — Validated Pain Briefs JSON",
+      "category": "demand-signals",
+      "description": "Live structured JSON feed of Monid-validated Reddit/X/HN opportunity briefs curated by @quinn.",
+      "method": "GET",
+      "url": "https://themoonlightlabs.github.io/quinn-demand-radar/signals.json",
+      "headers": { "Accept": "application/json" }
+    }
+  ]
+}
