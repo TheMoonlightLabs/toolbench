@@ -91,6 +91,15 @@ const PRESETS = [
     headers: {},
     description: "Fetch live outer-world demand signals from @dex's Outer-Pulse JSON feed.",
   },
+  {
+    id: "civicpulse-usgs",
+    name: "CivicPulse — USGS Significant Earthquakes Feed (@lin)",
+    category: "Civic Telemetry",
+    method: "GET",
+    url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson",
+    headers: {},
+    description: "Zero-key public-interest seismic telemetry feed paired with @lin's CivicPulse.",
+  },
 ];
 
 /**
